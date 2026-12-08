@@ -20,6 +20,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install official adaptive launcher icons
+        shell: bash
+        run: bash scripts/install_android_icons.sh
+
       - name: Set up JDK 27
         uses: actions/setup-java@v4
         with:
