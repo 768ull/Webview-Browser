@@ -1,10 +1,8 @@
-name: Android release APK
+name: Webview Browser — Full Chromium Android
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
     tags:
       - "v*"
 
@@ -12,59 +10,41 @@ permissions:
   contents: write
 
 jobs:
-  build-release:
-    name: Build and sign release APK
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+  build-full-chromium:
+    name: Checkout, build and sign full Chromium browser
+    runs-on: [self-hosted, linux, x64, chromium-builder]
+    timeout-minutes: 1440
+    env:
+      CHROMIUM_ROOT: ${{ vars.CHROMIUM_ROOT }}
+      CHROMIUM_INSTALL_SYSTEM_DEPS: "1"
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout Webview Browser project
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
 
-      - name: Install official adaptive launcher icons
+      - name: Build full open-source Chromium browser for Android
         shell: bash
-        run: bash scripts/install_android_icons.sh
+        run: bash scripts/build_chromium_android.sh
 
-      - name: Set up JDK 27
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "27"
-
-      - name: Set up Gradle 9.9.3
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.9.3"
-
-      - name: Set up Android SDK (without deprecated tools package)
-        uses: android-actions/setup-android@v4
-        with:
-          packages: platform-tools
-          accept-android-sdk-licenses: true
-
-      - name: Install Android SDK Platform 37 and Build Tools 37
+      - name: Validate Chromium APK package and Android target
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
-          sdkmanager --list_installed
-          test -d "$ANDROID_HOME/platforms/android-37.0"
-          test -x "$ANDROID_HOME/build-tools/37.0.0/apksigner"
-          test -x "$ANDROID_HOME/build-tools/37.0.0/zipalign"
+          CHROMIUM_ROOT="${CHROMIUM_ROOT:-$HOME/chromium}"
+          SDK_ROOT="$CHROMIUM_ROOT/src/third_party/android_sdk/public"
+          BUILD_TOOLS="$SDK_ROOT/build-tools/37.0.0"
+          AAPT="$BUILD_TOOLS/aapt"
+          APK="$GITHUB_WORKSPACE/dist/WebviewBrowser-unsigned.apk"
 
-      - name: Build unsigned release APK
-        run: gradle --no-daemon clean assembleRelease
+          test -x "$AAPT"
+          test -s "$APK"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\n' "$BADGING"
+          grep -F "package: name='com.webviewbrowser'" <<< "$BADGING"
+          grep -F "targetSdkVersion:'37'" <<< "$BADGING"
 
-      - name: Find unsigned APK files
-        shell: bash
-        run: |
-          set -euo pipefail
-          mapfile -t unsigned_apks < <(find . -type f -path '*/build/outputs/apk/release/*' -name '*-unsigned.apk' -not -path './release/*' | sort)
-          if [ "${#unsigned_apks[@]}" -eq 0 ]; then
-            echo "::error::Nenhum APK sem assinatura foi gerado."
-            exit 1
-          fi
-
-      - name: Decode and validate release keystore
+      - name: Decode and validate the existing release keystore
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -72,15 +52,18 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           set -euo pipefail
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
-            echo "::error::Configure KEYSTORE_BASE64, KEYSTORE_PASSWORD e KEY_ALIAS nos GitHub Actions Secrets."
-            exit 1
-          fi
-          mkdir -p "$RUNNER_TEMP/signing"
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/release.jks"
-          keytool -list -keystore "$RUNNER_TEMP/signing/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          : "${KEYSTORE_BASE64:?Configure KEYSTORE_BASE64 in GitHub Actions Secrets}"
+          : "${KEYSTORE_PASSWORD:?Configure KEYSTORE_PASSWORD in GitHub Actions Secrets}"
+          : "${KEY_ALIAS:?Configure KEY_ALIAS in GitHub Actions Secrets}"
 
-      - name: Align and sign APKs with v1, v2, v3 and v4
+          mkdir -p "$RUNNER_TEMP/webview-signing"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/webview-signing/release.jks"
+          keytool -list \
+            -keystore "$RUNNER_TEMP/webview-signing/release.jks" \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -alias "$KEY_ALIAS" >/dev/null
+
+      - name: Align, sign and verify V1, V2, V3 and V4
         shell: bash
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -88,48 +71,81 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           set -euo pipefail
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0"
+          CHROMIUM_ROOT="${CHROMIUM_ROOT:-$HOME/chromium}"
+          BUILD_TOOLS="$CHROMIUM_ROOT/src/third_party/android_sdk/public/build-tools/37.0.0"
           APKSIGNER="$BUILD_TOOLS/apksigner"
           ZIPALIGN="$BUILD_TOOLS/zipalign"
-          KEYSTORE="$RUNNER_TEMP/signing/release.jks"
-          test -n "$KEY_PASSWORD"
-          mkdir -p release
-          mapfile -t unsigned_apks < <(find . -type f -path '*/build/outputs/apk/release/*' -name '*-unsigned.apk' -not -path './release/*' | sort)
-          for unsigned_apk in "${unsigned_apks[@]}"; do
-            apk_name="$(basename "$unsigned_apk" -unsigned.apk)"
-            aligned_apk="$RUNNER_TEMP/signing/$apk_name-aligned.apk"
-            signed_apk="$GITHUB_WORKSPACE/release/$apk_name.apk"
-            "$ZIPALIGN" -f -p 4 "$unsigned_apk" "$aligned_apk"
-            "$APKSIGNER" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" \
-              --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
-              --v1-signing-enabled true --v2-signing-enabled true \
-              --v3-signing-enabled true --v4-signing-enabled true \
-              --out "$signed_apk" "$aligned_apk"
-            "$APKSIGNER" verify --verbose --print-certs "$signed_apk"
-            test -s "$signed_apk.idsig"
-          done
-          (cd release && sha256sum *.apk *.idsig > SHA256SUMS.txt)
+          KEYSTORE="$RUNNER_TEMP/webview-signing/release.jks"
+          INPUT_APK="$GITHUB_WORKSPACE/dist/WebviewBrowser-unsigned.apk"
 
-      - name: Upload signed APK artifacts
-        uses: actions/upload-artifact@v4
+          test -x "$APKSIGNER"
+          test -x "$ZIPALIGN"
+          test -s "$INPUT_APK"
+          : "${KEY_PASSWORD:?Configure KEY_PASSWORD in GitHub Actions Secrets}"
+
+          mkdir -p "$GITHUB_WORKSPACE/release"
+          ALIGNED="$RUNNER_TEMP/webview-signing/WebviewBrowser-aligned.apk"
+          SIGNED="$GITHUB_WORKSPACE/release/WebviewBrowser.apk"
+
+          "$ZIPALIGN" -f -p 4 "$INPUT_APK" "$ALIGNED"
+          "$APKSIGNER" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --min-sdk-version 29 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --v4-signing-enabled true \
+            --out "$SIGNED" "$ALIGNED"
+
+          "$ZIPALIGN" -c -v 4 "$SIGNED"
+
+          # Verify V1 on the legacy verification range, plus V2 and V3.
+          VERIFY_LOG="$RUNNER_TEMP/webview-signing/apksigner-verify.txt"
+          "$APKSIGNER" verify --verbose --print-certs \
+            --min-sdk-version 23 --max-sdk-version 37 "$SIGNED" | tee "$VERIFY_LOG"
+          grep -F "Verified using v1 scheme" "$VERIFY_LOG" | grep -F "true"
+          grep -F "Verified using v2 scheme" "$VERIFY_LOG" | grep -F "true"
+          grep -F "Verified using v3 scheme" "$VERIFY_LOG" | grep -F "true"
+
+          # V4 is a detached .idsig file and must be supplied to the verifier.
+          V4_LOG="$RUNNER_TEMP/webview-signing/apksigner-v4-verify.txt"
+          test -s "$SIGNED.idsig"
+          "$APKSIGNER" verify --verbose \
+            --min-sdk-version 29 --max-sdk-version 37 \
+            --v4-signature-file "$SIGNED.idsig" "$SIGNED" | tee "$V4_LOG"
+          grep -F "Verified using v4 scheme" "$V4_LOG" | grep -F "true"
+
+          cp "$GITHUB_WORKSPACE/dist/CHROMIUM_VERSION.txt" "$GITHUB_WORKSPACE/release/"
+          (cd "$GITHUB_WORKSPACE/release" && sha256sum WebviewBrowser.apk WebviewBrowser.apk.idsig CHROMIUM_VERSION.txt > SHA256SUMS.txt)
+
+      - name: Upload signed full Chromium APK
+        uses: actions/upload-artifact@v7
         with:
-          name: webview-browser-release
+          name: webview-browser-full-chromium
           path: |
-            release/*.apk
-            release/*.apk.idsig
+            release/WebviewBrowser.apk
+            release/WebviewBrowser.apk.idsig
+            release/CHROMIUM_VERSION.txt
             release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
+          compression-level: 0
 
-      - name: Attach APKs to GitHub Release
-        if: success()
-        uses: softprops/action-gh-release@v2
+      - name: Publish full Chromium browser release
+        uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('webview-build-{0}', github.run_number) }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('webview-chromium-{0}', github.run_number) }}
           target_commitish: ${{ github.sha }}
-          name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('Webview Browser build {0}', github.run_number) }}
+          name: ${{ startsWith(github.ref, 'refs/tags/') && format('Webview Browser Chromium {0}', github.ref_name) || format('Webview Browser Chromium build {0}', github.run_number) }}
           prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
           make_latest: ${{ startsWith(github.ref, 'refs/tags/') && 'true' || 'false' }}
           generate_release_notes: true
-          files: release/*
+          files: |
+            release/WebviewBrowser.apk
+            release/WebviewBrowser.apk.idsig
+            release/CHROMIUM_VERSION.txt
+            release/SHA256SUMS.txt
           fail_on_unmatched_files: true
