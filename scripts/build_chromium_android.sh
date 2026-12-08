@@ -52,7 +52,7 @@ cd "$CHROMIUM_SRC_DIR"
 echo "Preparando Chromium $CHROMIUM_VERSION..."
 git fetch origin "refs/tags/$CHROMIUM_VERSION:refs/tags/$CHROMIUM_VERSION"
 git checkout --detach "$CHROMIUM_VERSION"
-gclient sync --with_branch_heads --with_tags -D
+gclient sync --nohooks --with_branch_heads --with_tags -D
 
 DEPS_MARKER="$CHROMIUM_ROOT/.android-build-deps-installed"
 if [[ ! -f "$DEPS_MARKER" ]]; then
