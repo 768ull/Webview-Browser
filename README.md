@@ -1,17 +1,23 @@
-# Webview-Browser
+# Webview Browser
 
-Projeto Android WebView Browser.
+Navegador Android nativo em Kotlin. A interface é nativa; as páginas são renderizadas por motores intercambiáveis.
 
-## APK de lançamento
+## Estado do projeto
 
-O repositório inclui um workflow do GitHub Actions para compilar e assinar o APK de lançamento usando uma chave privada armazenada com segurança nos GitHub Actions Secrets.
+- **Motor A:** WebView do sistema, implementado com `android.webkit.WebView` e AndroidX WebKit.
+- **Camada comum:** interface `BrowserEngine` e seletor de motor.
+- **Dados:** histórico e favoritos fora do motor.
+- **Motor B:** ponto de integração reservado. O Chromium ainda não está incorporado; depende de investigação e adaptação do shell de testes e dos alvos disponíveis na revisão escolhida.
 
-Consulte [docs/ANDROID_RELEASE_SIGNING.md](docs/ANDROID_RELEASE_SIGNING.md) para criar o keystore, cadastrar os secrets e gerar uma versão assinada.
+A versão atual é a base das Fases 1 e 2. A aba inicial usa o WebView do sistema; abas e recursos adicionais serão amadurecidos em etapas seguintes.
 
-O workflow é [android-release.yml](.github/workflows/android-release.yml). Ele gera assinaturas APK v1, v2 e v3, além do arquivo auxiliar de assinatura v4 (.idsig).
+## Build
 
-**Importante:** não envie o keystore nem senhas para este repositório. O projeto Android/Gradle ainda precisa ser adicionado antes que o workflow possa compilar um APK.
+O GitHub Actions compila `assembleRelease`, assina o APK com esquemas v1, v2, v3 e v4 e publica o artefato da execução. Configure os quatro secrets de assinatura descritos em [docs/ANDROID_RELEASE_SIGNING.md](docs/ANDROID_RELEASE_SIGNING.md).
 
-## Recursos
+## Documentação
 
-- [Pacote de ícones Android](Webview_Browser_Icones_Android.zip)
+- [Arquitetura dos motores](docs/ARQUITETURA.md)
+- [Rotina de atualização](docs/ATUALIZACAO.md)
+- [Assinatura do APK](docs/ANDROID_RELEASE_SIGNING.md)
+- [Pacote de ícones adaptativos](Webview_Browser_Icones_Android.zip)
