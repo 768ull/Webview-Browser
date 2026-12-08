@@ -234,7 +234,7 @@ class MainActivity : ComponentActivity(), EngineListener {
             icon: Int,
             trailing: String? = null,
             callback: () -> Unit
-        ) = ChromiumMenuEntry.Item(action(title, icon, callback), trailing)
+        ) = ChromiumMenuEntry.Item(action(title, icon, callback = callback), trailing)
 
         val quickActions = listOf(
             action("Voltar", R.drawable.ic_chromium_menu_back, engine.canGoBack()) { engine.goBack() },
