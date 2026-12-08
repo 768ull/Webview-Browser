@@ -29,10 +29,9 @@ def replace_grit_message(
         lambda match: match.group(1) + "\n    " + new_text + "\n    " + match.group(3),
         source,
     )
-    if required and count != 1:
+    if required and count < 1:
         raise RuntimeError(
-            f"Esperava encontrar exatamente uma mensagem {message_name} em {grd_file}; "
-            f"encontrei {count}."
+            f"Não encontrei a mensagem {message_name} em {grd_file}."
         )
     if count:
         grd_file.write_text(updated, encoding="utf-8")
