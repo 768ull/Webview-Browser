@@ -1,16 +1,15 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 android {
     namespace = "com.webviewbrowser"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.webviewbrowser"
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
     }
@@ -18,7 +17,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            // O GitHub Actions aplica a assinatura v1/v2/v3/v4 depois do assembleRelease.
+            // GitHub Actions aplica a assinatura v1/v2/v3/v4 depois do assembleRelease.
         }
     }
 
@@ -26,7 +25,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    // AGP 9.6 fornece Kotlin integrado; o alvo Kotlin acompanha targetCompatibility.
 }
 
 dependencies {
