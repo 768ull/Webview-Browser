@@ -65,6 +65,15 @@ jobs:
           : "${KEYSTORE_PASSWORD:?Configure KEYSTORE_PASSWORD in GitHub Actions Secrets}"
           : "${KEY_ALIAS:?Configure KEY_ALIAS in GitHub Actions Secrets}"
 
+          CHROMIUM_JDK="$CHROMIUM_ROOT/src/third_party/jdk/current/bin"
+          if [[ -x "$CHROMIUM_JDK/keytool" ]]; then
+            export PATH="$CHROMIUM_JDK:$PATH"
+          fi
+          command -v keytool >/dev/null || {
+            echo "::error::keytool não foi encontrado no host de build Chromium."
+            exit 1
+          }
+
           mkdir -p "$RUNNER_TEMP/webview-signing"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/webview-signing/release.jks"
           keytool -list \
