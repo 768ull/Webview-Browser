@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity(), EngineListener {
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         address = EditText(this).apply {
             hint = "Pesquisar ou digitar endereço"
-            singleLine = true
+            setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_GO
             setText("https://www.google.com")
             layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f)
