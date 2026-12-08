@@ -1,0 +1,24 @@
+# Android local configuration and build output
+.gradle/
+**/build/
+local.properties
+*.apk
+*.aab
+*.idsig
+release/
+
+# Private Android release-signing material
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pk8
+*.pem
+key.properties
+secrets/
+
+# Secret text files must never be committed
+KEYSTORE_BASE64.txt
+KEYSTORE_PASSWORD.txt
+KEY_PASSWORD.txt
+KEY_ALIAS.txt
