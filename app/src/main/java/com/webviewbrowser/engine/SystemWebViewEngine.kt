@@ -7,7 +7,6 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 
 class SystemWebViewEngine(context: Context) : BrowserEngine {
     private val webView = WebView(context)
@@ -40,10 +39,8 @@ class SystemWebViewEngine(context: Context) : BrowserEngine {
             listener?.onDownloadRequested(url, userAgent, mimeType)
         })
 
-        // As APIs AndroidX só são chamadas quando a implementação informa suporte.
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.GET_WEB_CHROME_CLIENT)) {
-            WebViewCompat.getCurrentWebViewPackage(context)
-        }
+        // Identifica a implementação instalada no aparelho sem presumir uma versão fixa.
+        WebViewCompat.getCurrentWebViewPackage(context)
     }
 
     override fun loadUrl(url: String) = webView.loadUrl(url)
