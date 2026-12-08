@@ -42,9 +42,10 @@ Android to recognize this as an update to the existing Webview Browser package.
 Before GN generation, `scripts/apply_chromium_branding.py`:
 
 - changes Chromium's product strings to **Webview Browser**
-- copies the repository's official titled launcher PNGs into Chromium's
-  `app_icon.png` density resources
-- points Chromium's launcher drawables at those images
+- copies the repository's official titled launcher PNGs into the five
+  `res_chromium_base/mipmap-*/app_icon.png` density resources consumed by
+  Chromium's public APK resource overlay
+- preserves Chromium's original adaptive launcher XML and layered icon resources
 
 The icon files are extracted from `Webview_Browser_Icones_Android.zip` by
 `scripts/install_android_icons.sh`.
