@@ -30,9 +30,9 @@ settings and the other Chromium browser services.
 The GN arguments set:
 
 - Android ARM64
-- release-style non-debug build
+- optimized official-style release build (`is_official_build = true`)
 - Chromium public SDK toolchain and target SDK 37
-- Android application ID `com.webviewbrowser`
+- Stable channel branding with Android application ID `com.webviewbrowser`
 
 Keeping the existing application ID and signing certificate is necessary for
 Android to recognize this as an update to the existing Webview Browser package.
@@ -63,12 +63,10 @@ Register a repository self-hosted Actions runner with these labels:
 - `x64`
 - `chromium-builder`
 
-Install the Android build dependencies once on that machine:
-
-```bash
-cd ~/chromium/src
-sudo ./build/install-build-deps.sh --android
-```
+The first workflow run installs the Android build dependencies by running
+`sudo -n ./build/install-build-deps.sh --android`. The runner user must have
+passwordless sudo for this setup step. A marker in `$CHROMIUM_ROOT` prevents
+the dependency installation from running again on later builds.
 
 The runner's home directory should have at least 100 GB free and preferably
 more than 16 GB RAM. Do not put the Chromium checkout on a temporary filesystem
