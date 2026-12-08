@@ -1,84 +1,71 @@
 # Assinatura segura do APK Android
 
-Este repositório usa o GitHub Actions para compilar e assinar o APK de lançamento. A chave privada fica fora do Git: o arquivo keystore e as senhas são armazenados como GitHub Actions Secrets e só são disponibilizados nas etapas que fazem a assinatura.
+O projeto compila no GitHub Actions com Android SDK/API 37, Android Gradle Plugin 9.6.0, Gradle 9.9.3 e JDK 27.
 
-## Estado atual do repositório
+O JDK 27 é usado para executar o Gradle no ambiente de build. O bytecode do aplicativo continua configurado para Java 17, que é a versão de destino das classes Android; isso não exige JDK 27 no telefone.
 
-O projeto Android nativo agora está em `app/`, com Gradle Kotlin DSL. O workflow configura Gradle 8.13 diretamente no runner e compila `assembleRelease`; não é necessário manter o Gradle Wrapper no repositório.
+## Segredos da assinatura
 
-## 1. Criar a chave de lançamento uma única vez
+A chave privada fica fora do Git: o arquivo keystore e as senhas são armazenados como GitHub Actions Secrets.
 
-Em um computador com o JDK instalado, execute:
-
-    keytool -genkeypair -v -keystore webview-browser-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias webview-browser
-
-Guarde o arquivo webview-browser-release.jks e as senhas em um local seguro, com cópia de segurança offline. Não envie esse arquivo ao GitHub, não o coloque no ZIP do projeto e não o compartilhe em mensagens ou capturas de tela.
-
-A mesma chave deve ser usada em todas as atualizações do mesmo aplicativo. Não gere um keystore novo para cada versão: isso pode impedir que o Android instale a atualização sobre a versão anterior.
-
-## 2. Preparar o valor Base64
-
-No Windows PowerShell, com o arquivo JKS na pasta atual, copie o Base64 para a área de transferência:
-
-    [Convert]::ToBase64String([IO.File]::ReadAllBytes(".\webview-browser-release.jks")) | Set-Clipboard
-
-No Linux ou macOS, use:
-
-    base64 webview-browser-release.jks | tr -d '\n'
-
-O resultado é uma única linha. Ele representa o conteúdo do keystore, não a senha.
-
-## 3. Criar os GitHub Actions Secrets
-
-Abra o repositório no GitHub e entre em:
-
-    Settings > Secrets and variables > Actions > New repository secret
-
-Crie estes quatro secrets, respeitando exatamente os nomes:
+Crie os quatro secrets em Settings > Secrets and variables > Actions:
 
 | Nome | Valor |
 | --- | --- |
 | KEYSTORE_BASE64 | Conteúdo Base64 do arquivo JKS |
 | KEYSTORE_PASSWORD | Senha do keystore |
-| KEY_ALIAS | webview-browser (ou o alias escolhido ao criar a chave) |
-| KEY_PASSWORD | Senha da chave privada desse alias |
+| KEY_ALIAS | Alias da chave, por exemplo webview-browser |
+| KEY_PASSWORD | Senha da chave privada |
 
-Não crie arquivos KEYSTORE_BASE64.txt, KEYSTORE_PASSWORD.txt, KEY_PASSWORD.txt ou KEY_ALIAS.txt no repositório. Esses valores devem existir somente nos Secrets do GitHub e no local seguro onde você mantém seu backup.
+Não publique o keystore, Base64 ou senhas. Mantenha backup seguro e use a mesma chave nas atualizações do aplicativo.
 
-## 4. Como gerar um lançamento
+## Gerar o keystore uma única vez
 
-O workflow fica em .github/workflows/android-release.yml.
+Em um computador com JDK instalado:
 
-Ele pode ser iniciado manualmente em Actions > Android release APK > Run workflow. Também é iniciado automaticamente quando uma tag cujo nome começa com v é enviada ao GitHub.
+    keytool -genkeypair -v -keystore webview-browser-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias webview-browser
 
-Exemplo, depois que o projeto Android estiver no repositório:
+Guarde o arquivo e senhas offline. Não gere uma nova chave para cada versão.
+
+## Converter o keystore em Base64
+
+Windows PowerShell:
+
+    [Convert]::ToBase64String([IO.File]::ReadAllBytes(".\webview-browser-release.jks")) | Set-Clipboard
+
+Linux/macOS:
+
+    base64 webview-browser-release.jks | tr -d '\n'
+
+Cadastre o valor no secret KEYSTORE_BASE64.
+
+## Workflow
+
+Arquivo: .github/workflows/android-release.yml
+
+O workflow compila assembleRelease, aplica zipalign, assina com os esquemas v1, v2, v3 e v4, verifica a assinatura e publica os artefatos. A assinatura v4 produz um arquivo .apk.idsig separado.
+
+Para executar manualmente: Actions > Android release APK > Run workflow.
+
+Para publicar por tag:
 
     git tag v1.0.0
     git push origin v1.0.0
 
-O resultado fica disponível como artefato da execução. Quando a execução vier de uma tag, os arquivos também serão anexados à GitHub Release correspondente.
+## Configuração de build atual
 
-## 5. O que é gerado
+- compileSdk = 37
+- targetSdk = 37
+- minSdk = 24
+- Android Gradle Plugin = 9.6.0
+- Gradle = 9.9.3
+- JDK do CI = 27
+- SDK Build Tools = 37.0.0
+- Java/Kotlin bytecode target = 17
+- AGP 9.6 usa Kotlin integrado, com KGP 2.4.20 como padrão.
 
-- APK alinhado e assinado com os esquemas v1, v2 e v3.
-- Arquivo auxiliar de assinatura v4, com extensão .apk.idsig.
-- Arquivo SHA256SUMS.txt para conferir a integridade dos arquivos publicados.
+A plataforma Android 17/API 37 pode exigir instalação do pacote SDK correspondente e deve ser testada nos dispositivos-alvo. O targetSdk 37 ativa os comportamentos de runtime dessa API; faça testes de compatibilidade antes de publicar.
 
-A assinatura v4 é armazenada em um arquivo separado .idsig; ela não é uma quarta chave nem um segundo APK instalável comum. O workflow gera a assinatura v4 junto com as assinaturas v1, v2 e v3, usando o mesmo keystore.
+## Segurança
 
-## 6. Requisitos para o projeto Android
-
-Quando o código Android for adicionado:
-
-- O projeto deve incluir gradlew e settings.gradle ou settings.gradle.kts na raiz.
-- A variante release deve gerar um APK sem assinatura em build/outputs/apk/release/.
-- Deixe a assinatura da variante release para este workflow. Não configure uma segunda chave no Gradle.
-- Mantenha o mesmo applicationId e aumente o versionCode a cada atualização.
-
-O workflow usa Java 17 e Android SDK Build Tools 35.0.0. Antes de publicar, ele executa zipalign, assina o APK com apksigner e verifica a assinatura com apksigner verify.
-
-## Segurança e recuperação
-
-O GitHub Actions Secret é criptografado pelo GitHub, mas isso não substitui o backup da chave original. Salve o JKS e as senhas em pelo menos dois locais seguros sob seu controle. O GitHub não permite recuperar o valor original de um secret depois que ele foi salvo.
-
-Nunca publique a chave privada, o Base64 do keystore ou as senhas. Se a chave for perdida, uma atualização normal com a mesma identidade de assinatura poderá ficar inviável.
+O GitHub não permite recuperar o valor original de um secret depois que ele foi salvo. Mantenha uma cópia offline segura do JKS e das senhas. Se a chave for perdida, atualizações normais com a mesma identidade de assinatura podem ficar inviáveis.
