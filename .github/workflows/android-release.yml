@@ -13,27 +13,27 @@ jobs:
   build-release:
     name: Build and sign release APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up JDK 27
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "27"
 
-      - name: Set up Gradle
+      - name: Set up Gradle 9.9.3
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.13"
+          gradle-version: "9.9.3"
 
-      - name: Set up Android SDK
+      - name: Set up Android SDK 37
         uses: android-actions/setup-android@v3
 
-      - name: Install Android Build Tools
-        run: sdkmanager "build-tools;36.0.0"
+      - name: Install Android SDK Platform 37 and Build Tools 37
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
 
       - name: Build unsigned release APK
         run: gradle --no-daemon clean assembleRelease
@@ -72,7 +72,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           set -euo pipefail
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0"
           APKSIGNER="$BUILD_TOOLS/apksigner"
           ZIPALIGN="$BUILD_TOOLS/zipalign"
           KEYSTORE="$RUNNER_TEMP/signing/release.jks"
