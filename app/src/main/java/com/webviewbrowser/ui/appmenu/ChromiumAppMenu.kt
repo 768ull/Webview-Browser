@@ -103,16 +103,16 @@ class ChromiumAppMenu(
         }
         content.addView(quickRow)
 
-        val divider = View(context).apply {
+        val headerDivider = View(context).apply {
             setBackgroundColor(Color.rgb(83, 83, 83))
             layoutParams = LinearLayout.LayoutParams(-1, dp(1)).apply {
                 setMargins(dp(5), 0, dp(5), dp(5))
             }
         }
-        content.addView(divider)
+        content.addView(headerDivider)
 
         val list = ListView(context).apply {
-            divider = null
+            this.divider = null
             dividerHeight = 0
             cacheColorHint = Color.TRANSPARENT
             selector = ColorDrawable(Color.TRANSPARENT)
@@ -193,7 +193,7 @@ class ChromiumAppMenu(
                 minimumHeight = dp(54)
                 setPadding(dp(5), 0, dp(5), 0)
                 val value = TypedValue()
-                if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true)) {
+                if (context.theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true) && value.resourceId != 0) {
                     setBackgroundResource(value.resourceId)
                 }
                 val icon = ImageView(context).apply {
