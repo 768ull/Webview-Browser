@@ -24,9 +24,16 @@ if [[ -z "$available_kb" || "$available_kb" -lt $((100 * 1024 * 1024)) ]]; then
   echo "::error::O host precisa ter pelo menos 100 GB livres em $CHROMIUM_ROOT."
   exit 1
 fi
+memory_kb="$(awk '/MemTotal:/ {print $2}' /proc/meminfo)"
+if [[ -z "$memory_kb" || "$memory_kb" -lt $((8 * 1024 * 1024)) ]]; then
+  echo "::error::O host precisa ter pelo menos 8 GB de RAM; 16 GB ou mais é recomendado."
+  exit 1
+fi
 
 if [[ ! -d "$DEPOT_TOOLS_DIR/.git" ]]; then
   git clone https://chromium.googlesource.com/chromium/tools/depot_tools.git "$DEPOT_TOOLS_DIR"
+else
+  git -C "$DEPOT_TOOLS_DIR" pull --ff-only
 fi
 export PATH="$DEPOT_TOOLS_DIR:$PATH"
 export DEPOT_TOOLS_UPDATE=0
@@ -46,18 +53,25 @@ echo "Preparando Chromium $CHROMIUM_VERSION..."
 git fetch origin "refs/tags/$CHROMIUM_VERSION:refs/tags/$CHROMIUM_VERSION"
 git checkout --detach "$CHROMIUM_VERSION"
 gclient sync --with_branch_heads --with_tags -D
-gclient runhooks
 
-if [[ "${CHROMIUM_INSTALL_SYSTEM_DEPS:-0}" == "1" ]]; then
+DEPS_MARKER="$CHROMIUM_ROOT/.android-build-deps-installed"
+if [[ ! -f "$DEPS_MARKER" ]]; then
+  if [[ "${CHROMIUM_INSTALL_SYSTEM_DEPS:-0}" != "1" ]]; then
+    echo "::error::Dependências do Chromium ainda não foram instaladas. Execute com CHROMIUM_INSTALL_SYSTEM_DEPS=1 no primeiro build."
+    exit 1
+  fi
   if [[ "$EUID" -eq 0 ]]; then
     ./build/install-build-deps.sh --android
   elif command -v sudo >/dev/null 2>&1; then
-    sudo ./build/install-build-deps.sh --android
+    sudo -n ./build/install-build-deps.sh --android
   else
-    echo "::error::Instale uma vez as dependências com: sudo ./build/install-build-deps.sh --android"
+    echo "::error::O runner precisa de sudo sem senha ou das dependências pré-instaladas."
     exit 1
   fi
+  touch "$DEPS_MARKER"
 fi
+
+gclient runhooks
 
 echo "Instalando os ícones oficiais com título..."
 bash "$PROJECT_ROOT/scripts/install_android_icons.sh"
