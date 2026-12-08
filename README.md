@@ -5,10 +5,10 @@ Navegador Android nativo em Kotlin. A interface é nativa; as páginas são rend
 ## Ferramentas de build
 
 - Android SDK / API 37 (compileSdk e targetSdk)
-- Android Gradle Plugin 9.6.0
+- Android Gradle Plugin 9.5.3
 - Gradle 9.9.3
 - JDK 27 no ambiente de build do GitHub Actions
-- Kotlin integrado do AGP 9.6 (KGP padrão 2.4.20)
+- Kotlin integrado do AGP 9.6 (KGP padrão 2.2.10)
 - Java/Kotlin bytecode target 17
 
 ## Estado do projeto
