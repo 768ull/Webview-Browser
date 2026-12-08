@@ -13,7 +13,7 @@
 
 O JDK 27 executa o Gradle no computador/runner de build. O bytecode do app continua direcionado a Java 17; isso não exige JDK 27 no dispositivo Android.
 
-A plataforma Android 17/API 37 é distribuída pelo pacote `platforms;android-37`. Confira o estado do SDK e teste o aplicativo em dispositivos reais antes de publicar, pois `targetSdk = 37` ativa as mudanças de comportamento dessa API.
+A plataforma Android 17/API 37.0 é distribuída pelo pacote `platforms;android-37.0`. Confira o estado do SDK e teste o aplicativo em dispositivos reais antes de publicar, pois `targetSdk = 37` ativa as mudanças de comportamento dessa API.
 
 ## Rotina de atualização
 
