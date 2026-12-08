@@ -19,6 +19,10 @@ class BrowserDataStore(context: Context) {
         return (0 until items.length()).map { items.optString(it) }
     }
 
+    fun clearHistory() {
+        prefs.edit().putString("history", "[]").apply()
+    }
+
     fun bookmarks(): List<String> {
         val items = JSONArray(prefs.getString("bookmarks", "[]"))
         return (0 until items.length()).map { items.optString(it) }
