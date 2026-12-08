@@ -3,6 +3,8 @@ name: Android release APK
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     tags:
       - "v*"
 
@@ -29,11 +31,21 @@ jobs:
         with:
           gradle-version: "9.9.3"
 
-      - name: Set up Android SDK 37
-        uses: android-actions/setup-android@v3
+      - name: Set up Android SDK (without deprecated tools package)
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
 
       - name: Install Android SDK Platform 37 and Build Tools 37
-        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0"
+          sdkmanager --list_installed
+          test -d "$ANDROID_HOME/platforms/android-37"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/zipalign"
 
       - name: Build unsigned release APK
         run: gradle --no-daemon clean assembleRelease
