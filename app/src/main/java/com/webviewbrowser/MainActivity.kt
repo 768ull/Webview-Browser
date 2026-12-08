@@ -36,6 +36,9 @@ import com.webviewbrowser.engine.SystemWebViewEngine
 import org.json.JSONArray
 import java.util.Locale
 
+import com.webviewbrowser.ui.appmenu.ChromiumAppMenu
+import com.webviewbrowser.ui.appmenu.ChromiumMenuAction
+import com.webviewbrowser.ui.appmenu.ChromiumMenuEntry
 class MainActivity : ComponentActivity(), EngineListener {
     private lateinit var store: BrowserDataStore
     private lateinit var engine: BrowserEngine
@@ -219,156 +222,67 @@ class MainActivity : ComponentActivity(), EngineListener {
     }
 
     private fun showBrowserMenu() {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(9), dp(9), dp(9), dp(9))
-            background = roundedBackground(Color.rgb(52, 52, 52), dp(24).toFloat())
-        }
-        var popup: PopupWindow? = null
+        fun action(
+            title: String,
+            icon: Int,
+            enabled: Boolean = true,
+            callback: () -> Unit
+        ) = ChromiumMenuAction(title, icon, callback, enabled)
 
-        val quickActions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(2), 0, dp(8))
-        }
-        fun quick(symbol: String, description: String, enabled: Boolean = true, action: () -> Unit) {
-            val item = TextView(this).apply {
-                text = symbol
-                contentDescription = description
-                textSize = 25f
-                gravity = Gravity.CENTER
-                setTextColor(if (enabled) Color.WHITE else Color.GRAY)
-                alpha = if (enabled) 1f else 0.45f
-                background = roundedBackground(
-                    if (enabled) Color.rgb(35, 35, 35) else Color.rgb(72, 72, 72),
-                    dp(40).toFloat()
-                )
-                isEnabled = enabled
-                layoutParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply {
-                    setMargins(dp(4), dp(3), dp(4), dp(3))
-                }
-                setOnClickListener {
-                    popup?.dismiss()
-                    action()
-                }
-            }
-            quickActions.addView(item)
-        }
-        quick("←", "Voltar", engine.canGoBack()) { engine.goBack() }
-        quick("→", "Avançar", engine.canGoForward()) { engine.goForward() }
-        quick("☆", "Adicionar aos favoritos") { toggleCurrentBookmark() }
-        quick("⬇", "Transferências") { showDownloads() }
-        quick("↻", "Recarregar") { engine.reload() }
-        panel.addView(quickActions)
-        addMenuDivider(panel)
+        fun item(
+            title: String,
+            icon: Int,
+            callback: () -> Unit,
+            trailing: String? = null
+        ) = ChromiumMenuEntry.Item(action(title, icon, callback), trailing)
 
-        fun row(icon: String, label: String, action: () -> Unit) {
-            panel.addView(createMenuRow(icon, label) {
-                popup?.dismiss()
-                action()
-            })
-        }
+        val quickActions = listOf(
+            action("Voltar", R.drawable.ic_chromium_menu_back, engine.canGoBack()) { engine.goBack() },
+            action("Avançar", R.drawable.ic_chromium_menu_forward, engine.canGoForward()) { engine.goForward() },
+            action("Favoritos", R.drawable.ic_chromium_menu_bookmark) { toggleCurrentBookmark() },
+            action("Transferências", R.drawable.ic_chromium_menu_download) { showDownloads() },
+            action("Recarregar", R.drawable.ic_chromium_menu_reload) { engine.reload() }
+        )
 
-        row("＋", "Nova guia") { addTab(false) }
-        row("◉", "Nova guia anônima") { addTab(true) }
-        row("▦", "Adicionar guia ao grupo") { addActiveTabToGroup() }
-        addMenuDivider(panel)
+        val entries = listOf(
+            item("Nova guia", R.drawable.ic_chromium_menu_new_tab) { addTab(false) },
+            item("Nova guia anônima", R.drawable.ic_chromium_menu_incognito) { addTab(true) },
+            item("Adicionar guia ao grupo", R.drawable.ic_chromium_menu_tab_group) { addActiveTabToGroup() },
+            ChromiumMenuEntry.Divider,
 
-        row("◷", "Histórico") { showHistory() }
-        row("▤", "Excluir dados de navegação") { confirmClearBrowsingData() }
-        row("☷", "Controles do site") { showSiteControls() }
-        addMenuDivider(panel)
+            item("Histórico", R.drawable.ic_chromium_menu_history) { showHistory() },
+            item("Excluir dados de navegação", R.drawable.ic_chromium_menu_delete) { confirmClearBrowsingData() },
+            item("Controles do site", R.drawable.ic_chromium_menu_site_controls) { showSiteControls() },
+            ChromiumMenuEntry.Divider,
 
-        row("⇩", "Transferências") { showDownloads() }
-        row("★", "Favoritos") { showBookmarks() }
-        row("▣", "Guias recentes") { showRecentTabs() }
-        addMenuDivider(panel)
+            item("Transferências", R.drawable.ic_chromium_menu_download) { showDownloads() },
+            item("Favoritos", R.drawable.ic_chromium_menu_star) { showBookmarks() },
+            item("Guias recentes", R.drawable.ic_chromium_menu_tabs) { showRecentTabs() },
+            ChromiumMenuEntry.Divider,
 
-        row("↗", "Compartilhar...") { shareCurrentPage() }
-        row("⌕", "Encontrar na página") { findOnPage() }
-        row("文", "Traduzir...") { translateCurrentPage() }
-        row("▷", "Ouvir esta página") { speakCurrentPage() }
-        row("▤", "Mostrar Modo de Leitura") { showReadingMode() }
-        row("⇲", "Instalar e criar atalho") { createPageShortcut() }
+            item("Compartilhar...", R.drawable.ic_chromium_menu_share) { shareCurrentPage() },
+            item("Encontrar na página", R.drawable.ic_chromium_menu_find) { findOnPage() },
+            item("Traduzir...", R.drawable.ic_chromium_menu_translate) { translateCurrentPage() },
+            item("Ouvir esta página", R.drawable.ic_chromium_menu_listen) { speakCurrentPage() },
+            item("Mostrar Modo de Leitura", R.drawable.ic_chromium_menu_reader) { showReadingMode() },
+            item("Instalar e criar atalho", R.drawable.ic_chromium_menu_install) { createPageShortcut() },
+            item(
+                "Site para computador",
+                R.drawable.ic_chromium_menu_desktop,
+                {
+                    desktopMode = !desktopMode
+                    engine.setDesktopMode(desktopMode)
+                    engine.reload()
+                },
+                if (desktopMode) "☑" else "□"
+            ),
+            ChromiumMenuEntry.Divider,
 
-        val desktopRow = createMenuRow("▢", "Site para computador") {
-            desktopMode = !desktopMode
-            engine.setDesktopMode(desktopMode)
-            engine.reload()
-            popup?.dismiss()
-        }
-        val desktopCheck = TextView(this).apply {
-            text = if (desktopMode) "☑" else "□"
-            textSize = 22f
-            setTextColor(Color.LTGRAY)
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(36), -1)
-        }
-        desktopRow.addView(desktopCheck)
-        addMenuDivider(panel)
+            item("Configurações", R.drawable.ic_chromium_menu_settings) { showSettings() },
+            item("Ajuda e feedback", R.drawable.ic_chromium_menu_help) { openHelpAndFeedback() }
+        )
 
-        row("⚙", "Configurações") { showSettings() }
-        row("ⓘ", "Ajuda e feedback") { openHelpAndFeedback() }
-
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            isVerticalScrollBarEnabled = false
-            addView(panel)
-        }
-        val screenWidth = resources.displayMetrics.widthPixels
-        val screenHeight = resources.displayMetrics.heightPixels
-        val popupWidth = minOf(dp(320), screenWidth - dp(20)).coerceAtLeast(dp(220))
-        val popupHeight = minOf(dp(720), screenHeight - dp(110)).coerceAtLeast(dp(300))
-        popup = PopupWindow(scroll, popupWidth, popupHeight, true).apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            isOutsideTouchable = true
-            elevation = dp(12).toFloat()
-        }
-        popup?.showAsDropDown(menuButton, menuButton.width - popupWidth, dp(2))
-    }
-
-    private fun createMenuRow(icon: String, label: String, action: () -> Unit): LinearLayout {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(54)
-            setPadding(dp(5), 0, dp(3), 0)
-            isClickable = true
-            isFocusable = true
-            background = android.util.TypedValue().let {
-                val out = android.util.TypedValue()
-                theme.resolveAttribute(android.R.attr.selectableItemBackground, out, true)
-                if (out.resourceId != 0) getDrawable(out.resourceId) else null
-            }
-        }
-        val iconView = TextView(this).apply {
-            text = icon
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setTextColor(Color.LTGRAY)
-            layoutParams = LinearLayout.LayoutParams(dp(45), dp(52))
-        }
-        val labelView = TextView(this).apply {
-            text = label
-            textSize = 16.5f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, dp(54), 1f)
-        }
-        row.addView(iconView)
-        row.addView(labelView)
-        row.setOnClickListener { action() }
-        return row
-    }
-
-    private fun addMenuDivider(parent: LinearLayout) {
-        val divider = View(this).apply {
-            setBackgroundColor(Color.rgb(83, 83, 83))
-            layoutParams = LinearLayout.LayoutParams(-1, dp(1)).apply {
-                setMargins(dp(5), dp(7), dp(5), dp(7))
-            }
-        }
-        parent.addView(divider)
+        ChromiumAppMenu(this, menuButton).show(quickActions, entries)
     }
 
     private fun showHistory() = showUrlList("Histórico", store.history().asReversed())
