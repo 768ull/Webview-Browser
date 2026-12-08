@@ -14,6 +14,12 @@ interface BrowserEngine {
     fun evaluateJavascript(script: String, callback: ((String?) -> Unit)? = null)
     fun setListener(listener: EngineListener)
     fun destroy()
+
+    // Recursos opcionais: motores futuros podem implementá-los conforme suas APIs.
+    fun findAllAsync(query: String) {}
+    fun setDesktopMode(enabled: Boolean) {}
+    fun setJavaScriptEnabled(enabled: Boolean) {}
+    fun clearBrowsingData() {}
 }
 
 interface EngineListener {
