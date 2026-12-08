@@ -1,6 +1,6 @@
 # Assinatura segura do APK Android
 
-O projeto compila no GitHub Actions com Android SDK/API 37, Android Gradle Plugin 9.6.0, Gradle 9.9.3 e JDK 27.
+O projeto compila no GitHub Actions com Android SDK/API 37, Android Gradle Plugin 9.5.3, Gradle 9.9.3 (compatible; AGP 9.5.3 requires at least Gradle 9.6.0) e JDK 27.
 
 O JDK 27 é usado para executar o Gradle no ambiente de build. O bytecode do aplicativo continua configurado para Java 17, que é a versão de destino das classes Android; isso não exige JDK 27 no telefone.
 
@@ -62,7 +62,7 @@ Para publicar por tag:
 - JDK do CI = 27
 - SDK Build Tools = 37.0.0
 - Java/Kotlin bytecode target = 17
-- AGP 9.6 usa Kotlin integrado, com KGP 2.4.20 como padrão.
+- AGP 9.5 usa Kotlin integrado, com KGP 2.2.10 como padrão.
 
 A plataforma Android 17/API 37 pode exigir instalação do pacote SDK correspondente e deve ser testada nos dispositivos-alvo. O targetSdk 37 ativa os comportamentos de runtime dessa API; faça testes de compatibilidade antes de publicar.
 
