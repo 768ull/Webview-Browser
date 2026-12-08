@@ -4,7 +4,7 @@ Este repositório usa o GitHub Actions para compilar e assinar o APK de lançame
 
 ## Estado atual do repositório
 
-No momento, o repositório contém o README e o pacote de ícones Android, mas ainda não contém o Gradle Wrapper nem os arquivos do projeto Android. O workflow já está preparado, porém vai interromper a execução com uma mensagem clara até que o projeto Android seja adicionado.
+O projeto Android nativo agora está em `app/`, com Gradle Kotlin DSL. O workflow configura Gradle 8.13 diretamente no runner e compila `assembleRelease`; não é necessário manter o Gradle Wrapper no repositório.
 
 ## 1. Criar a chave de lançamento uma única vez
 
