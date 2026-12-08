@@ -14,50 +14,39 @@ jobs:
     name: Build and sign release APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Check Android Gradle project
-        shell: bash
-        run: |
-          if [ ! -f gradlew ]; then
-            echo "::error::Este repositório ainda não contém o Gradle Wrapper (gradlew). Adicione o projeto Android antes de executar o lançamento."
-            exit 1
-          fi
-          if [ ! -f settings.gradle ] && [ ! -f settings.gradle.kts ]; then
-            echo "::error::Não encontrei settings.gradle nem settings.gradle.kts na raiz do repositório."
-            exit 1
-          fi
-          chmod +x gradlew
 
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
       - name: Install Android Build Tools
-        run: sdkmanager "build-tools;35.0.0"
+        run: sdkmanager "build-tools;36.0.0"
 
       - name: Build unsigned release APK
-        run: ./gradlew --no-daemon clean assembleRelease
+        run: gradle --no-daemon clean assembleRelease
 
       - name: Find unsigned APK files
-        id: find-apks
         shell: bash
         run: |
+          set -euo pipefail
           mapfile -t unsigned_apks < <(find . -type f -path '*/build/outputs/apk/release/*' -name '*-unsigned.apk' -not -path './release/*' | sort)
           if [ "${#unsigned_apks[@]}" -eq 0 ]; then
-            echo "::error::Nenhum APK *-unsigned.apk foi encontrado em build/outputs/apk/release. Configure a variante release para gerar um APK sem assinatura; este workflow aplica a assinatura."
+            echo "::error::Nenhum APK sem assinatura foi gerado."
             exit 1
           fi
-          printf 'Foram encontrados %s APK(s) sem assinatura.\n' "${#unsigned_apks[@]}"
 
       - name: Decode and validate release keystore
         shell: bash
@@ -68,14 +57,12 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
-            echo "::error::Configure os secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD e KEY_ALIAS nas configurações do repositório."
+            echo "::error::Configure KEYSTORE_BASE64, KEYSTORE_PASSWORD e KEY_ALIAS nos GitHub Actions Secrets."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/signing"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/release.jks"
-          test -s "$RUNNER_TEMP/signing/release.jks"
           keytool -list -keystore "$RUNNER_TEMP/signing/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
-          echo "Keystore decodificado e alias validado."
 
       - name: Align and sign APKs with v1, v2, v3 and v4
         shell: bash
@@ -85,48 +72,26 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           set -euo pipefail
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           APKSIGNER="$BUILD_TOOLS/apksigner"
           ZIPALIGN="$BUILD_TOOLS/zipalign"
           KEYSTORE="$RUNNER_TEMP/signing/release.jks"
-
-          if [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Configure o secret KEY_PASSWORD."
-            exit 1
-          fi
-          test -x "$APKSIGNER"
-          test -x "$ZIPALIGN"
+          test -n "$KEY_PASSWORD"
           mkdir -p release
-
           mapfile -t unsigned_apks < <(find . -type f -path '*/build/outputs/apk/release/*' -name '*-unsigned.apk' -not -path './release/*' | sort)
           for unsigned_apk in "${unsigned_apks[@]}"; do
             apk_name="$(basename "$unsigned_apk" -unsigned.apk)"
             aligned_apk="$RUNNER_TEMP/signing/$apk_name-aligned.apk"
             signed_apk="$GITHUB_WORKSPACE/release/$apk_name.apk"
-
-            if [ -e "$signed_apk" ]; then
-              echo "::error::Dois módulos geraram o mesmo nome de APK: $apk_name"
-              exit 1
-            fi
-
             "$ZIPALIGN" -f -p 4 "$unsigned_apk" "$aligned_apk"
-            "$APKSIGNER" sign \
-              --ks "$KEYSTORE" \
-              --ks-key-alias "$KEY_ALIAS" \
-              --ks-pass env:KEYSTORE_PASSWORD \
-              --key-pass env:KEY_PASSWORD \
-              --v1-signing-enabled true \
-              --v2-signing-enabled true \
-              --v3-signing-enabled true \
-              --v4-signing-enabled true \
-              --out "$signed_apk" \
-              "$aligned_apk"
-
+            "$APKSIGNER" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+              --v1-signing-enabled true --v2-signing-enabled true \
+              --v3-signing-enabled true --v4-signing-enabled true \
+              --out "$signed_apk" "$aligned_apk"
             "$APKSIGNER" verify --verbose --print-certs "$signed_apk"
             test -s "$signed_apk.idsig"
-            echo "Assinatura verificada: $signed_apk"
           done
-
           (cd release && sha256sum *.apk *.idsig > SHA256SUMS.txt)
 
       - name: Upload signed APK artifacts
