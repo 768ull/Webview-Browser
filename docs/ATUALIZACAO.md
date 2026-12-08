@@ -1,30 +1,66 @@
-# Atualização do Webview Browser
+# Atualização do Webview Browser — Chromium completo
 
-## Ambiente de compilação atual
+## Motor de navegação
 
-- Android SDK Platform / API 37 (Android 17)
-- `compileSdk = 37` e `targetSdk = 37`
-- Android Gradle Plugin 9.6.0
-- Gradle 9.9.3
-- JDK 27 no GitHub Actions
-- Android SDK Build Tools 37.0.0
-- Kotlin integrado ao AGP 9.6, com KGP 2.4.20 padrão
-- Bytecode Java/Kotlin direcionado a Java 17
+O projeto principal do aplicativo é o código-fonte aberto completo do Chromium para Android. O workflow constrói o alvo `chrome_public_apk`; não constrói `android.webkit.WebView`, `webview_instrumentation_apk` nem Content Shell.
 
-O JDK 27 executa o Gradle no computador/runner de build. O bytecode do app continua direcionado a Java 17; isso não exige JDK 27 no dispositivo Android.
+A interface de navegador, abas, histórico, favoritos, downloads, configurações, controles de permissões e renderização são compilados do próprio Chromium.
 
-A plataforma Android 17/API 37.0 é distribuída pelo pacote `platforms;android-37.0`. Confira o estado do SDK e teste o aplicativo em dispositivos reais antes de publicar, pois `targetSdk = 37` ativa as mudanças de comportamento dessa API.
+A pasta `app/` contém a implementação Kotlin/WebView anterior e foi preservada apenas como referência durante a migração. Ela não é usada pelo novo workflow.
 
-## Rotina de atualização
+## Versão fixada
 
-1. Atualize o WebView do sistema por meio das atualizações do Android/Google Play.
-2. Para atualizar o AndroidX WebKit, altere a versão em `app/build.gradle.kts` e compile/teste em aparelhos com versões diferentes do WebView.
-3. Para atualizar o Chromium embutido, fixe uma versão estável do Chromium, consulte `android_webview/docs`, confirme o alvo de build disponível nessa revisão, compile, assine os binários e execute a matriz de testes antes de publicar.
-4. Nunca publique keystore, senha, chave privada ou Base64 de assinatura.
-5. Aumente `versionCode` e `versionName` a cada lançamento.
+A versão de origem está em `chromium/VERSION`. O arquivo `chromium/args.gn` configura:
 
-O alvo `webview_instrumentation_apk` ainda precisa ser confirmado para a revisão do Chromium escolhida. Não se deve presumir que o alvo de instrumentação produza uma biblioteca incorporável em um app de terceiros.
+- `target_os = "android"`
+- `target_cpu = "arm64"`
+- build estável otimizado
+- SDK público do Chromium
+- `default_target_sdk_version = "37"`
+- `chrome_public_manifest_package = "com.webviewbrowser"`
 
-## Lançamento APK
+O script `scripts/apply_chromium_branding.py` aplica o nome Webview Browser e instala o PNG oficial do ícone (com o título já incorporado) nos recursos de launcher do Chromium.
 
-O workflow `.github/workflows/android-release.yml` usa JDK 27, Gradle 9.9.3 e Android SDK Platform 37 / Build Tools 37.0.0. Ele compila o APK release, aplica zipalign, assina v1/v2/v3/v4, verifica a assinatura e publica o APK e o arquivo auxiliar `.idsig`.
+## Atualizar o Chromium
+
+1. Confirme a nova versão Stable do Chromium/Chrome para Android.
+2. Confira se a tag de origem existe no repositório oficial Chromium.
+3. Atualize `chromium/VERSION`.
+4. Confira os arquivos GN da mesma revisão, especialmente os argumentos de SDK público e target SDK.
+5. Execute o workflow **Webview Browser — Full Chromium Android** num runner Linux `chromium-builder`.
+6. Teste o APK num aparelho real antes de publicar uma tag `v*`.
+
+Não misture arquivos de revisões diferentes do Chromium. A API interna e as definições GN podem mudar em cada versão.
+
+## Máquina de compilação
+
+O checkout e a compilação do Chromium completo precisam de Linux x86-64, pelo menos 100 GB livres e no mínimo 8 GB de RAM; 16 GB ou mais é recomendado. Consulte [CHROMIUM_BUILD_HOST.md](CHROMIUM_BUILD_HOST.md) para preparar o runner persistente.
+
+O workflow não usa o runner hospedado comum do GitHub, pois não é uma máquina apropriada para manter o checkout e os caches volumosos do Chromium.
+
+## Chave e pacote
+
+O pacote Android permanece `com.webviewbrowser`. O workflow usa os quatro GitHub Actions Secrets já cadastrados:
+
+- `KEYSTORE_BASE64`
+- `KEYSTORE_PASSWORD`
+- `KEY_PASSWORD`
+- `KEY_ALIAS`
+
+Nunca envie keystore, senha, chave privada ou Base64 de assinatura para o repositório. A mesma chave precisa ser usada para que a nova compilação possa atualizar a instalação existente.
+
+## Assinatura
+
+Após compilar, o workflow:
+
+1. confere o ID de pacote e targetSdk do APK.
+2. aplica `zipalign`.
+3. assina com V1, V2, V3 e V4.
+4. verifica V1/V2/V3 e verifica V4 usando o arquivo `.idsig`.
+5. publica APK, `.idsig`, versão Chromium e SHA-256.
+
+## Publicação
+
+- Execução manual: Pre-release de teste.
+- Tag `v*`: Release normal.
+- O arquivo `.idsig` acompanha o APK como arquivo separado, pois faz parte do esquema V4.
