@@ -169,11 +169,15 @@ class ChromiumAppMenu(
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             return when (val entry = entries[position]) {
-                is ChromiumMenuEntry.Divider -> convertView ?: View(context).apply {
-                    setBackgroundColor(Color.rgb(83, 83, 83))
-                    layoutParams = AbsListViewLayoutParams(-1, dp(1)).apply {
-                        setMargins(dp(7), dp(6), dp(7), dp(6))
-                    }
+                is ChromiumMenuEntry.Divider -> convertView ?: FrameLayout(context).apply {
+                    layoutParams = AbsListViewLayoutParams(-1, dp(14))
+                    addView(View(context).apply {
+                        setBackgroundColor(Color.rgb(83, 83, 83))
+                        layoutParams = FrameLayout.LayoutParams(-1, dp(1), Gravity.CENTER).apply {
+                            leftMargin = dp(7)
+                            rightMargin = dp(7)
+                        }
+                    })
                 }
                 is ChromiumMenuEntry.Item -> bindItem(entry, convertView)
             }
@@ -200,7 +204,9 @@ class ChromiumAppMenu(
                 }
                 val title = TextView(context).apply {
                     id = android.R.id.text1
-                    textSize = 16.5f
+                    textSize = 16f
+                    isSingleLine = true
+                    ellipsize = android.text.TextUtils.TruncateAt.END
                     setTextColor(Color.WHITE)
                     gravity = Gravity.CENTER_VERTICAL
                     layoutParams = LinearLayout.LayoutParams(0, dp(54), 1f)
