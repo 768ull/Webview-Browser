@@ -1,70 +1,64 @@
-# Assinatura segura do APK Android
+# Assinatura do APK Webview Browser — Chromium completo
 
-O projeto compila no GitHub Actions com Android SDK/API 37, Android Gradle Plugin 9.5.3, Gradle 9.9.3 (compatible; AGP 9.5.3 requires at least Gradle 9.6.0) e JDK 27.
+O APK principal é compilado a partir do código-fonte completo do Chromium para Android, usando o alvo `chrome_public_apk`. O workflow não usa o projeto Gradle/Kotlin antigo como produto final.
 
-O JDK 27 é usado para executar o Gradle no ambiente de build. O bytecode do aplicativo continua configurado para Java 17, que é a versão de destino das classes Android; isso não exige JDK 27 no telefone.
-
-## Segredos da assinatura
+## Segredos de assinatura
 
 A chave privada fica fora do Git: o arquivo keystore e as senhas são armazenados como GitHub Actions Secrets.
 
-Crie os quatro secrets em Settings > Secrets and variables > Actions:
+Os quatro secrets existentes são:
 
 | Nome | Valor |
 | --- | --- |
 | KEYSTORE_BASE64 | Conteúdo Base64 do arquivo JKS |
 | KEYSTORE_PASSWORD | Senha do keystore |
-| KEY_ALIAS | Alias da chave, por exemplo webview-browser |
 | KEY_PASSWORD | Senha da chave privada |
+| KEY_ALIAS | Alias da chave |
 
-Não publique o keystore, Base64 ou senhas. Mantenha backup seguro e use a mesma chave nas atualizações do aplicativo.
+Não publique o keystore, Base64 ou senhas. Mantenha um backup offline seguro e use a mesma chave em todas as atualizações do aplicativo.
 
-## Gerar o keystore uma única vez
+## Compatibilidade de atualização
 
-Em um computador com JDK instalado:
+O Chromium é compilado com o ID Android `com.webviewbrowser`, igual ao pacote do aplicativo anterior. A assinatura também deve usar o mesmo certificado que foi usado no APK instalado. Se o pacote ou o certificado forem diferentes, o Android não aceitará o APK como atualização do aplicativo existente.
 
-    keytool -genkeypair -v -keystore webview-browser-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias webview-browser
+O workflow valida o keystore com `keytool` antes de assinar.
 
-Guarde o arquivo e senhas offline. Não gere uma nova chave para cada versão.
+## Esquemas de assinatura
 
-## Converter o keystore em Base64
+Depois de compilar o APK Chromium, o workflow aplica `zipalign` e usa `apksigner` para gerar:
 
-Windows PowerShell:
+- V1 (JAR signing)
+- V2
+- V3
+- V4, em um arquivo separado `.apk.idsig`
 
-    [Convert]::ToBase64String([IO.File]::ReadAllBytes(".\webview-browser-release.jks")) | Set-Clipboard
-
-Linux/macOS:
-
-    base64 webview-browser-release.jks | tr -d '\n'
-
-Cadastre o valor no secret KEYSTORE_BASE64.
+A verificação de V1 é feita também no intervalo de API anterior ao Android 7 para confirmar que a assinatura JAR foi incluída. V2 e V3 são verificadas no APK; V4 é verificada fornecendo o arquivo `.idsig` correspondente.
 
 ## Workflow
 
-Arquivo: .github/workflows/android-release.yml
+Arquivo: `.github/workflows/android-release.yml`
 
-O workflow compila assembleRelease, aplica zipalign, assina com os esquemas v1, v2, v3 e v4, verifica a assinatura e publica os artefatos. A assinatura v4 produz um arquivo .apk.idsig separado.
+O workflow chama **Webview Browser — Full Chromium Android** e exige um runner self-hosted com os rótulos:
 
-Para executar manualmente: Actions > Android release APK > Run workflow.
+```text
+self-hosted
+linux
+x64
+chromium-builder
+```
 
-Para publicar por tag:
+Para preparar o runner, siga [CHROMIUM_BUILD_HOST.md](CHROMIUM_BUILD_HOST.md).
 
-    git tag v1.0.0
-    git push origin v1.0.0
+Para executar manualmente: Actions → Webview Browser — Full Chromium Android → Run workflow.
 
-## Configuração de build atual
+Para publicar uma versão oficial, envie uma tag:
 
-- compileSdk = 37
-- targetSdk = 37
-- minSdk = 24
-- Android Gradle Plugin = 9.6.0
-- Gradle = 9.9.3
-- JDK do CI = 27
-- SDK Build Tools = 37.0.0
-- Java/Kotlin bytecode target = 17
-- AGP 9.5 usa Kotlin integrado, com KGP 2.2.10 como padrão.
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
 
-A plataforma Android 17/API 37 pode exigir instalação do pacote SDK correspondente e deve ser testada nos dispositivos-alvo. O targetSdk 37 ativa os comportamentos de runtime dessa API; faça testes de compatibilidade antes de publicar.
+Execuções manuais criam uma Pre-release de teste; tags `v*` publicam Releases normais.
 
 ## Segurança
 
