@@ -30,3 +30,10 @@ O GitHub Actions compila assembleRelease, assina o APK com esquemas v1, v2, v3 e
 - docs/ATUALIZACAO.md
 - docs/ANDROID_RELEASE_SIGNING.md
 - Pacote de ícones adaptativos: Webview_Browser_Icones_Android.zip
+
+
+## Publicação das builds
+
+- Envios para a branch `main` geram uma GitHub Pre-release identificada por `webview-build-N`, com APK, arquivo `.idsig` e checksums anexados.
+- Tags `v*` geram lançamentos normais (não prerelease), com os mesmos arquivos anexados.
+- O artefato da execução também permanece disponível na aba Actions.
