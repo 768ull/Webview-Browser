@@ -10,13 +10,6 @@ from pathlib import Path
 
 DENSITIES = ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")
 
-ANDROID_BITMAP_DRAWABLE = """<?xml version="1.0" encoding="utf-8"?>
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@mipmap/app_icon"
-    android:gravity="center" />
-"""
-
-
 def replace_grit_message(
     grd_file: Path, message_name: str, new_text: str, required: bool = True
 ) -> int:
@@ -65,14 +58,9 @@ def main() -> None:
         shutil.copy2(image, destination)
         copied.append(destination)
 
-    # The public Chromium APK manifest references these launcher drawables.
-    # Both point to the composed artwork so the app keeps the embedded title.
-    base_drawables = src / "chrome" / "android" / "java" / "res_base" / "drawable"
-    for filename in ("ic_launcher.xml", "ic_launcher_round.xml"):
-        destination = base_drawables / filename
-        if not destination.is_file():
-            raise RuntimeError(f"Recurso launcher do Chromium não encontrado: {destination}")
-        destination.write_text(ANDROID_BITMAP_DRAWABLE, encoding="utf-8")
+    # Keep Chromium's adaptive launcher XML and layered foreground/background
+    # intact. The public APK overlay consumes the five app_icon.png densities
+    # copied above, which is the supported customization point for this target.
 
     chromium_strings = src / "chrome" / "app" / "chromium_strings.grd"
     if not chromium_strings.is_file():
