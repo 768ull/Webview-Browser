@@ -43,6 +43,15 @@ jobs:
           printf '%s\n' "$BADGING"
           grep -F "package: name='com.webviewbrowser'" <<< "$BADGING"
           grep -F "targetSdkVersion:'37'" <<< "$BADGING"
+          grep -F "application-label:'Webview Browser'" <<< "$BADGING"
+
+          PACKAGE_LINE="$(grep -m1 "^package:" <<< "$BADGING")"
+          VERSION_CODE="$(sed -n "s/.*versionCode='\\([0-9]\\+\\)'.*/\\1/p" <<< "$PACKAGE_LINE")"
+          if [[ -z "$VERSION_CODE" || "$VERSION_CODE" -le 1 ]]; then
+            echo "::error::O versionCode Chromium não é maior que o versionCode 1 do APK antigo; não será publicado como atualização."
+            exit 1
+          fi
+          echo "Version code compatível com atualização: $VERSION_CODE"
 
       - name: Decode and validate the existing release keystore
         shell: bash
