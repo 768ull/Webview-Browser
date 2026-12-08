@@ -8,6 +8,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebSettings
 import androidx.webkit.WebViewCompat
 
 class SystemWebViewEngine(
@@ -25,7 +26,7 @@ class SystemWebViewEngine(
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = !incognito
         webView.settings.loadsImagesAutomatically = true
-        webView.settings.cacheMode = if (incognito) WebView.LOAD_NO_CACHE else WebView.LOAD_DEFAULT
+        webView.settings.cacheMode = if (incognito) WebSettings.LOAD_NO_CACHE else WebSettings.LOAD_DEFAULT
         webView.settings.saveFormData = !incognito
 
         webView.webViewClient = object : WebViewClient() {
