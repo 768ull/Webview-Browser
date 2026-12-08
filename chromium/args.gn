@@ -1,0 +1,18 @@
+target_os = "android"
+target_cpu = "arm64"
+
+is_debug = false
+is_component_build = false
+is_official_build = false
+
+symbol_level = 0
+blink_symbol_level = 0
+v8_symbol_level = 0
+
+# Public Chromium APK, customized to keep the existing Webview Browser app ID.
+chrome_public_manifest_package = "com.webviewbrowser"
+android_channel = "default"
+
+# Build with the Android 17 / API 37 public SDK toolchain.
+android_sdk_release = "public"
+default_target_sdk_version = "37"
