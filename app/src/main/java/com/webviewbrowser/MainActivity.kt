@@ -232,8 +232,8 @@ class MainActivity : ComponentActivity(), EngineListener {
         fun item(
             title: String,
             icon: Int,
-            callback: () -> Unit,
-            trailing: String? = null
+            trailing: String? = null,
+            callback: () -> Unit
         ) = ChromiumMenuEntry.Item(action(title, icon, callback), trailing)
 
         val quickActions = listOf(
@@ -269,13 +269,12 @@ class MainActivity : ComponentActivity(), EngineListener {
             item(
                 "Site para computador",
                 R.drawable.ic_chromium_menu_desktop,
-                {
-                    desktopMode = !desktopMode
-                    engine.setDesktopMode(desktopMode)
-                    engine.reload()
-                },
                 if (desktopMode) "☑" else "□"
-            ),
+            ) {
+                desktopMode = !desktopMode
+                engine.setDesktopMode(desktopMode)
+                engine.reload()
+            },
             ChromiumMenuEntry.Divider,
 
             item("Configurações", R.drawable.ic_chromium_menu_settings) { showSettings() },
